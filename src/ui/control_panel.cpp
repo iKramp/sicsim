@@ -1,6 +1,9 @@
 #include "control_panel.h"
 #include "imgui.h"
+#include "ui/extensions/ImGuiFileDialog/ImGuiFileDialog.h"
+#include "ui/extensions/ImGuiFileDialog/ImGuiFileDialogConfig.h"
 #include "ui/mod.h"
+#include <iostream>
 
 static char *runnnig_to_string = nullptr;
 
@@ -16,6 +19,7 @@ namespace SicSimUi {
 
         bool start_pause_pressed;
         bool step_pressed;
+        bool reload_file_pressed;
 
         switch (render_state.control_panel_state) {
         case MachineState::Running:
@@ -44,17 +48,49 @@ namespace SicSimUi {
         ImVec2 text_size = ImGui::CalcTextSize("000000");
         ImGui::PushItemWidth(text_size.x * 1.05);
 
-        ImGuiInputTextFlags flags = ImGuiInputTextFlags_CharsHexadecimal | ImGuiInputTextFlags_CharsUppercase | ImGuiInputTextFlags_NoHorizontalScroll;
+        ImGuiInputTextFlags flags =
+            ImGuiInputTextFlags_CharsHexadecimal | ImGuiInputTextFlags_CharsUppercase | ImGuiInputTextFlags_NoHorizontalScroll;
         bool running_to_edited = ImGui::InputText("##running_to_input", runnnig_to_string, strlen("000000") + 1, flags);
         ImGui::PopItemWidth();
         ImGui::SameLine();
         bool run_to = ImGui::Button("Run To");
+
+        ImGui::Text("Current file: %s", render_state.filename.c_str());
+        reload_file_pressed = ImGui::Button("Reload");
+        ImGui::SameLine();
+        if (ImGui::Button("Open new file")) {
+            IGFD::FileDialogConfig config;
+            config.flags = ImGuiFileDialogFlags_NoDialog | ImGuiFileDialogFlags_DisablePlaceMode | ImGuiFileDialogFlags_DisableCreateDirectoryButton |
+                           ImGuiFileDialogFlags_ReadOnlyFileNameField;
+            config.path = render_state.filename;
+            ImGuiFileDialog::Instance()->OpenDialog("ChooseFileDlgKey", "Choose File", ".obj", config);
+        }
         if (!step_enabled) {
             ImGui::EndDisabled();
         }
 
-        ImGui::InputInt("Frequency (Hz)", (int *)&render_state.update_frequency);
-        ImGui::Text("Open file: %s", render_state.filename.c_str());
+        ImGui::PushItemWidth(text_size.x * 1.02 * 2);
+        ImGui::InputInt("Frequency (Hz)", (int *)&render_state.update_frequency, 0, 0);
+        ImGui::PopItemWidth();
+
+        // display
+        if (ImGuiFileDialog::Instance()->IsOpened("ChooseFileDlgKey")) {
+            ImGui::SetNextWindowSize(ImVec2(700, 400), ImGuiCond_FirstUseEver);
+            ImGui::Begin("FileDialog");
+            if (ImGuiFileDialog::Instance()->Display("ChooseFileDlgKey", ImGuiWindowFlags_NoCollapse)) {
+                if (ImGuiFileDialog::Instance()->IsOk()) { // action if OK
+                    std::string filePathName = ImGuiFileDialog::Instance()->GetFilePathName();
+                    std::string filePath = ImGuiFileDialog::Instance()->GetCurrentPath();
+                    std::cout << "Selected file: " << filePathName << std::endl;
+                    render_state.filename = filePathName;
+                    reload_file_pressed = true;
+                }
+
+                // close
+                ImGuiFileDialog::Instance()->Close();
+            }
+            ImGui::End();
+        }
 
         if (running_to_edited) {
             uint32_t new_val = strtoul(runnnig_to_string, nullptr, 16);
@@ -71,10 +107,10 @@ namespace SicSimUi {
             return ControlPanelAction::Step;
         } else if (run_to) {
             return ControlPanelAction::RunTo;
+        } else if (reload_file_pressed) {
+            return ControlPanelAction::LoadFile;
         } else {
             return ControlPanelAction::None;
         }
-
-
     }
 } // namespace SicSimUi

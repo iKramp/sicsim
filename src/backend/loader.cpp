@@ -20,6 +20,8 @@ namespace SicSimBackend {
     }
 
     bool load_program_bytes(const std::vector<uint8_t> &program_bytes, MachineState &machine_state) {
+        machine_state.reset_machine_state();
+
         uint32_t loaded_bytes = 0;
         while (1) {
             if (loaded_bytes >= program_bytes.size()) {

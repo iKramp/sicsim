@@ -44,6 +44,7 @@ int main(int argc, char *argv[]) {
     uint32_t steps = 0;
 
     std::cout << "Starting main loop..." << std::endl;
+    std::string last_filename = render_state.filename;
     while (!SicSimUi::should_close_ui()) {
         SicSimUi::update_ui(render_state, SicSimUi::main_render_view);
 
@@ -67,6 +68,12 @@ int main(int argc, char *argv[]) {
             render_state.control_panel_action = SicSimUi::ControlPanelAction::None;
             std::cout << "Loading program: " << render_state.filename << std::endl;
             SicSimBackend::load_program(render_state.filename, machine_state);
+            render_state.machine_state_changed = true;
+            if (last_filename != render_state.filename) {
+                last_filename = render_state.filename;
+                render_state.visited_addresses.clear();
+                render_state.breakpoints.clear();
+            }
         }
 
         if (step || render_state.control_panel_state == SicSimUi::MachineState::Running ||
@@ -82,9 +89,19 @@ int main(int argc, char *argv[]) {
                 SicSimUi::set_framerate_limit(render_state.update_frequency);
             }
 
-            SicSimBackend::StepResult step_result = SicSimBackend::step_sim(step ? 1 : step_size, -1);
-            // SicSimBackend::StepResult step_result = SicSimBackend::step_sim(1, -1);
-            steps += 1;
+            int64_t step_cnt = SicSimBackend::step_sim(step ? 1 : step_size, -1, render_state.visited_addresses, render_state.breakpoints);
+            SicSimBackend::StepResult step_result;
+            if (step_cnt >= 0) {
+                step_result = SicSimBackend::StepResult::CONTINUE;
+            } else if (step_cnt % 2 == 0) {
+                step_result = SicSimBackend::StepResult::HALT;
+                step_cnt = -step_cnt / 2;
+            } else {
+                step_result = SicSimBackend::StepResult::INVALID_INSTRUCTION;
+                step_cnt = (-step_cnt - 1) / 2;
+            }
+
+            steps += step_cnt;
             if (step_result == SicSimBackend::StepResult::HALT) {
                 std::cout << "Execution stopped" << std::endl;
                 render_state.control_panel_state = SicSimUi::MachineState::Paused;
@@ -95,7 +112,6 @@ int main(int argc, char *argv[]) {
                 print_stats(last_time, std::chrono::system_clock::now(), steps);
             }
         } else {
-            render_state.machine_state_changed = false;
             SicSimUi::set_framerate_limit(100);
         }
     }

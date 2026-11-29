@@ -9,7 +9,6 @@ namespace SicSimBackend {
     };
 
     void init_execution_loop();
-    StepResult single_step();
-    StepResult step_sim(uint32_t n_steps, uint32_t step_to_addr);
+    int64_t step_sim(uint32_t n_steps, uint32_t step_to_addr, std::vector<uint24_t> &visited_addresses, std::vector<uint24_t> &breakpoints);
     MachineState &get_machine_state();
-} // namespace ExecutionLoop
+} // namespace SicSimBackend

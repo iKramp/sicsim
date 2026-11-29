@@ -1,6 +1,7 @@
 #pragma once
 #include "backend/machine_state.h"
 #include "backend/number_util.h"
+#include <vector>
 
 #define default_window_flags (ImGuiWindowFlags_NoTitleBar | ImGuiWindowFlags_NoResize | ImGuiWindowFlags_NoMove | ImGuiWindowFlags_NoCollapse)
 
@@ -30,6 +31,8 @@ namespace SicSimUi {
         uint32_t update_frequency;
         bool machine_state_changed;
         std::string filename;
+        std::vector<SicSimBackend::uint24_t> visited_addresses;
+        std::vector<SicSimBackend::uint24_t> breakpoints;
         RenderState(SicSimBackend::MachineState &machine_state) : 
             control_panel_action(ControlPanelAction::None),
             control_panel_state(MachineState::Paused), 

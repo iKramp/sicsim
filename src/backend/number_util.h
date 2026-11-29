@@ -26,6 +26,10 @@ namespace SicSimBackend {
         uint24_t shr(uint8_t other, bool is_signed);
 
         void set_value(uint32_t bits, uint8_t n_bits, bool is_signed);
+
+        bool operator==(const uint24_t &other) const {
+            return get_unsigned() == other.get_unsigned();
+        }
     };
 
     class float48_t {

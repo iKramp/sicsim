@@ -39,6 +39,9 @@ namespace SicSimBackend {
     }
 
     uint24_t uint24_t::div(uint24_t other) {
+        if (other.get_signed() == 0) {
+            return uint24_t(0); // Handle division by zero gracefully
+        }
         return uint24_t((get_signed() / other.get_signed()) & 0xFFFFFF);
     }
 

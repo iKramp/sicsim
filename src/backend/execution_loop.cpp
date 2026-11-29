@@ -1,8 +1,9 @@
 #include "execution_loop.h"
-#include <array>
-#include <iostream>
 #include "backend/instructions/instruction.h"
 #include "backend/machine_state.h"
+#include <algorithm>
+#include <array>
+#include <iostream>
 
 static SicSimBackend::MachineState machine_state;
 
@@ -12,7 +13,7 @@ namespace SicSimBackend {
         init_memory();
     }
 
-    StepResult single_step() {
+    StepResult single_step(std::vector<uint24_t> &breakpoints) {
         uint32_t instruction_address = machine_state.PC.get_unsigned();
         std::pair<std::array<uint8_t, 4>, bool> instruction = read_memory_instruction(instruction_address);
 
@@ -20,14 +21,31 @@ namespace SicSimBackend {
             return StepResult::HALT;
         }
 
+
         InstructionHandler *handler = get_instruction_handler(instruction.first[0]);
         if (handler == nullptr) {
             return StepResult::INVALID_INSTRUCTION;
         }
         ModificationList modifications = handler->handle(instruction.first, instruction_address, machine_state);
         uint8_t instruction_length = handler->n_bytes(instruction.first, instruction_address, machine_state);
-        modifications.push_back({{ModificationTarget::PC, 0}, instruction_address + instruction_length});
+        Modification pc_modification = {{ModificationTarget::PC, 0}, instruction_address + instruction_length};
+        modifications.push_back(pc_modification);
+
         machine_state.apply_modifications(modifications);
+
+        //search for breakpoint
+        Modification dummy_modification = {{ModificationTarget::A, 0}, instruction_address + instruction_length};
+        for (const auto &modification : modifications) {
+            if (modification.first.first == ModificationTarget::PC) {
+                dummy_modification = modification;
+                break;
+            }
+        }
+        bool is_breakpoint = std::find(breakpoints.begin(), breakpoints.end(), dummy_modification.second) != breakpoints.end();
+        if (is_breakpoint) {
+            return StepResult::HALT;
+        }
+
 
         for (const auto &modification : modifications) {
             if (modification.first.first == ModificationTarget::HALT) {
@@ -37,28 +55,42 @@ namespace SicSimBackend {
         return StepResult::CONTINUE;
     }
 
-    StepResult step_sim(uint32_t n_steps, uint32_t step_to_addr) {
+    int64_t step_sim(uint32_t n_steps, uint32_t step_to_addr, std::vector<uint24_t> &visited_addresses, std::vector<uint24_t> &breakpoints) {
+        uint64_t original_steps = n_steps;
+        uint24_t current_address = machine_state.PC;
         while (n_steps > 0) {
             n_steps--;
-            StepResult result = single_step();
+            StepResult result = single_step(breakpoints);
+            int64_t steps_taken = original_steps - n_steps;
+            uint32_t addr = machine_state.PC.get_unsigned();
+            if (addr != current_address.get_unsigned() + 3) {
+                std::cout << "Jump from 0x" << std::hex << current_address.get_unsigned() << " to 0x" << addr << std::dec << std::endl;
+                bool found = std::find(visited_addresses.begin(), visited_addresses.end(), addr) != visited_addresses.end();
+                if (!found) {
+                    visited_addresses.push_back(addr);
+                    std::sort(visited_addresses.begin(), visited_addresses.end(),
+                              [](const uint24_t &a, const uint24_t &b) { return a.get_unsigned() < b.get_unsigned(); });
+                }
+            }
             switch (result) {
-
             case StepResult::CONTINUE:
                 break;
             case StepResult::HALT:
+                return (-steps_taken) * 2;
+                break;
             case StepResult::INVALID_INSTRUCTION:
-                return result;
+                return (-steps_taken) * 2 - 1;
+                break;
             }
 
-            uint32_t addr = machine_state.PC.get_unsigned();
+
             if (addr == step_to_addr) {
-                return StepResult::HALT;
+                // halt
+                return (-steps_taken) * 2;
             }
         }
-        return StepResult::CONTINUE;
+        return original_steps;
     }
 
-    MachineState &get_machine_state() {
-        return machine_state;
-    }
+    MachineState &get_machine_state() { return machine_state; }
 } // namespace SicSimBackend

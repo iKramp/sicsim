@@ -25,7 +25,8 @@ namespace SicSimBackend {
         HALT,
     };
 
-    typedef std::vector<std::pair<std::pair<ModificationTarget, uint24_t>, uint64_t>> ModificationList;
+    typedef std::pair<std::pair<ModificationTarget, uint24_t>, uint64_t> Modification;
+    typedef std::vector<Modification> ModificationList;
 
     class MachineState {
     public:
@@ -49,6 +50,8 @@ namespace SicSimBackend {
         void apply_modifications(ModificationList modifications);
 
         uint24_t get_register_value(uint8_t reg_num);
+
+        void reset_machine_state();
 
         void print_state();
     };

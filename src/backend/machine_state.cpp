@@ -126,6 +126,19 @@ namespace SicSimBackend {
                PC.get_unsigned());
     }
 
+    void MachineState::reset_machine_state() {
+        rA = uint24_t();
+        rX = uint24_t();
+        rL = uint24_t();
+        rS = uint24_t();
+        rT = uint24_t();
+        rB = uint24_t();
+        rSW = uint24_t();
+        rF = 0;
+        PC = uint24_t();
+        init_memory();
+    }
+
     void init_memory() {
         memset(memory, 0, MEM_SIZE);
         max_written_address = 0;

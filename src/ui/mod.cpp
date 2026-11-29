@@ -2,6 +2,7 @@
 #include "backend/machine_state.h"
 #include "imgui_internal.h"
 #include "ui/control_panel.h"
+#include "ui/disassembly.h"
 #include "ui/memory_view.h"
 #include "ui/register_view.h"
 #include <stdlib.h> // abort
@@ -9,7 +10,7 @@
 #define GLFW_INCLUDE_VULKAN
 #include <GLFW/glfw3.h>
 
-static bool show_demo_window = true;
+static bool show_demo_window = false;
 
 namespace SicSimUi {
     void main_render_view(RenderState &render_state) {
@@ -36,7 +37,7 @@ namespace SicSimUi {
             ImGui::DockBuilderSplitNode(dock_id_left_bottom, ImGuiDir_Up, 0.20f, &dock_id_control, &dock_id_left_bottom);
             ImGui::DockBuilderDockWindow("Hex", dock_id_hex);
             ImGui::DockBuilderDockWindow("State", dock_id_reg);
-            ImGui::DockBuilderDockWindow("Dear ImGui Demo", dock_id_left_bottom);
+            ImGui::DockBuilderDockWindow("Disassembly", dock_id_left_bottom);
             ImGui::DockBuilderDockWindow("Control Panel", dock_id_control);
             ImGui::DockBuilderFinish(dockspace_id);
         }
@@ -51,8 +52,12 @@ namespace SicSimUi {
         ImGui::Begin("Control Panel", nullptr, default_window_flags);
         ControlPanelAction action = render_control_panel(render_state);
         ImGui::End();
+        ImGui::Begin("Disassembly", nullptr, default_window_flags | ImGuiWindowFlags_NoScrollWithMouse);
+        render_disassembly_view(render_state);
+        ImGui::End();
 
         render_state.control_panel_action = action;
+        render_state.machine_state_changed = false;
 
         if (show_demo_window) {
             ImGui::ShowDemoWindow(&show_demo_window);
