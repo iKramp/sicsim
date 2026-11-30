@@ -44,7 +44,7 @@ namespace SicSimUi {
         ImGui::DockSpaceOverViewport(dockspace_id, viewport, ImGuiDockNodeFlags_PassthruCentralNode);
 
         ImGui::Begin("Hex", nullptr, default_window_flags);
-        SicSimUi::render_memory_view(SicSimBackend::get_memory_pointer(0));
+        SicSimUi::render_memory_view(SicSimBackend::get_memory_pointer(0), render_state);
         ImGui::End();
         ImGui::Begin("State", nullptr, default_window_flags);
         SicSimUi::render_register_view(render_state.machine_state, render_state.machine_state_changed);
@@ -52,7 +52,7 @@ namespace SicSimUi {
         ImGui::Begin("Control Panel", nullptr, default_window_flags);
         ControlPanelAction action = render_control_panel(render_state);
         ImGui::End();
-        ImGui::Begin("Disassembly", nullptr, default_window_flags | ImGuiWindowFlags_NoScrollWithMouse);
+        ImGui::Begin("Disassembly", nullptr, default_window_flags | ImGuiWindowFlags_NoScrollWithMouse | ImGuiWindowFlags_NoScrollbar);
         render_disassembly_view(render_state);
         ImGui::End();
 

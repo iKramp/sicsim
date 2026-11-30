@@ -2,6 +2,7 @@
 #include "imgui_impl_glfw.h"
 #include "imgui_impl_vulkan.h"
 #include "imgui_internal.h"
+#include <iostream>
 #include <stdio.h>  // printf, fprintf
 #include <stdlib.h> // abort
 
@@ -324,6 +325,8 @@ namespace SicSimUi {
                                          // resetting Style + calling this again)
         style.FontScaleDpi = main_scale; // Set initial font scale. (in docking branch: using io.ConfigDpiScaleFonts=true automatically overrides this
                                          // for every window depending on the current monitor)
+
+        style.Colors[ImGuiCol_TableRowBgAlt] = ImVec4(1.0f, 1.0f, 1.0f, 0.2f);
 
         // Setup Platform/Renderer backends
         ImGui_ImplGlfw_InitForVulkan(g_Window, true);

@@ -4,7 +4,6 @@
 #include "backend/machine_state.h"
 #include "imgui.h"
 #include <algorithm>
-#include <iostream>
 
 static const int DISASSEMBLY_NUM_ROWS = 20;
 
@@ -72,29 +71,30 @@ uint32_t find_last_instruction_before(uint32_t address, const std::vector<SicSim
 namespace SicSimUi {
     void render_disassembly_view(RenderState &render_state) {
         static SicSimBackend::uint24_t dissass_start_address = 0;
+        static float scroll_progress = 0.0f;
 
         float scrollY = 0.0;
         ImGuiIO &io = ImGui::GetIO();
         if (ImGui::IsWindowHovered(ImGuiHoveredFlags_ChildWindows | ImGuiHoveredFlags_RootWindow)) {
             scrollY = io.MouseWheel;
         }
+        scroll_progress += scrollY;
 
-        
-
-        //round up
-        int rowsScrolled = static_cast<int>(scrollY);
-        for (int i = 0; i < std::abs(rowsScrolled); ++i) {
-            if (rowsScrolled > 0) {
-                dissass_start_address = SicSimBackend::uint24_t(find_last_instruction_before(dissass_start_address.get_unsigned(), render_state.visited_addresses, render_state.machine_state));
-            } else if (rowsScrolled < 0) {
-                dissass_start_address = SicSimBackend::uint24_t(next_instruction_address(dissass_start_address.get_unsigned(), render_state.visited_addresses, render_state.machine_state));
-            }
+        while (scroll_progress >= 1.0f) {
+            dissass_start_address = SicSimBackend::uint24_t(find_last_instruction_before(dissass_start_address.get_unsigned(), render_state.visited_addresses, render_state.machine_state));
+            scroll_progress -= 1.0f;
         }
+        while (scroll_progress <= -1.0f) {
+            dissass_start_address = SicSimBackend::uint24_t(next_instruction_address(dissass_start_address.get_unsigned(), render_state.visited_addresses, render_state.machine_state));
+            scroll_progress += 1.0f;
+        }
+
+        uint32_t machine_state_pc = render_state.machine_state.PC.get_unsigned();
 
 
         // imgui begin in main renderer
         // begin table with columns: breakpoint toggle (empty for now), address, instr bytes, instruction
-        ImGui::BeginTable("Disassembly Table", 4, ImGuiTableFlags_Borders | ImGuiTableFlags_RowBg | ImGuiTableFlags_ScrollY);
+        ImGui::BeginTable("Disassembly Table", 4, ImGuiTableFlags_Borders | ImGuiTableFlags_RowBg);
         ImGui::TableSetupColumn("BP", ImGuiTableColumnFlags_WidthFixed, 20.0f);
         ImGui::TableSetupColumn("Address", ImGuiTableColumnFlags_WidthFixed, 80.0f);
         ImGui::TableSetupColumn("Bytes", ImGuiTableColumnFlags_WidthFixed, 100.0f);
@@ -147,6 +147,16 @@ namespace SicSimUi {
 
             // render address
             ImGui::TableNextColumn();
+            
+            uint32_t base_color = ImGui::GetColorU32(ImGuiCol_TableRowBg);
+            uint32_t highlight_color = ImGui::GetColorU32(ImGuiCol_TableRowBgAlt);
+
+            if (current_address.get_unsigned() == machine_state_pc) {
+                ImGui::TableSetBgColor(ImGuiTableBgTarget_RowBg0, highlight_color);
+            } else {
+                ImGui::TableSetBgColor(ImGuiTableBgTarget_RowBg0, base_color);
+            }
+
             ImGui::Text("%06X", instruction_address);
 
             // render instruction bytes

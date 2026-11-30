@@ -3,7 +3,6 @@
 #include "backend/machine_state.h"
 #include <algorithm>
 #include <array>
-#include <iostream>
 
 static SicSimBackend::MachineState machine_state;
 
@@ -64,7 +63,6 @@ namespace SicSimBackend {
             int64_t steps_taken = original_steps - n_steps;
             uint32_t addr = machine_state.PC.get_unsigned();
             if (addr != current_address.get_unsigned() + 3) {
-                std::cout << "Jump from 0x" << std::hex << current_address.get_unsigned() << " to 0x" << addr << std::dec << std::endl;
                 bool found = std::find(visited_addresses.begin(), visited_addresses.end(), addr) != visited_addresses.end();
                 if (!found) {
                     visited_addresses.push_back(addr);
