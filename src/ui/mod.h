@@ -4,6 +4,7 @@
 #include <vector>
 
 #define default_window_flags (ImGuiWindowFlags_NoTitleBar | ImGuiWindowFlags_NoResize | ImGuiWindowFlags_NoMove | ImGuiWindowFlags_NoCollapse)
+#define default_floating_flags (ImGuiWindowFlags_NoDocking)
 
 namespace SicSimUi {
     enum class MachineRunningState {
@@ -33,6 +34,13 @@ namespace SicSimUi {
         std::string filename;
         std::vector<SicSimBackend::uint24_t> visited_addresses;
         std::vector<SicSimBackend::uint24_t> breakpoints;
+
+        //display
+        bool show_display;
+        uint32_t display_width;
+        uint32_t display_height;
+        uint8_t *display_memory;
+        void *display_texture;
         RenderState(SicSimBackend::MachineState machine_state) : 
             control_panel_action(ControlPanelAction::None),
             control_panel_state(MachineRunningState::Paused), 
@@ -40,7 +48,12 @@ namespace SicSimUi {
             run_to_address(0),
             update_frequency(100),
             machine_state_changed(true),
-            filename("")
+            filename(""),
+            show_display(false),
+            display_width(256),
+            display_height(256),
+            display_memory(nullptr),
+            display_texture(nullptr)
         {}
     };
 

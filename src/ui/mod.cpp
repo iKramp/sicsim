@@ -3,6 +3,7 @@
 #include "imgui_internal.h"
 #include "ui/control_panel.h"
 #include "ui/disassembly.h"
+#include "ui/display.h"
 #include "ui/memory_view.h"
 #include "ui/register_view.h"
 #include <stdlib.h> // abort
@@ -44,10 +45,10 @@ namespace SicSimUi {
         ImGui::DockSpaceOverViewport(dockspace_id, viewport, ImGuiDockNodeFlags_PassthruCentralNode);
 
         ImGui::Begin("Hex", nullptr, default_window_flags);
-        SicSimUi::render_memory_view(SicSimBackend::get_memory_pointer(0), render_state);
+        render_memory_view(SicSimBackend::get_memory_pointer(0), render_state);
         ImGui::End();
         ImGui::Begin("State", nullptr, default_window_flags);
-        SicSimUi::render_register_view(render_state.machine_state, render_state.machine_state_changed);
+        render_register_view(render_state.machine_state, render_state.machine_state_changed);
         ImGui::End();
         ImGui::Begin("Control Panel", nullptr, default_window_flags);
         ControlPanelAction action = render_control_panel(render_state);
@@ -55,6 +56,12 @@ namespace SicSimUi {
         ImGui::Begin("Disassembly", nullptr, default_window_flags | ImGuiWindowFlags_NoScrollWithMouse | ImGuiWindowFlags_NoScrollbar);
         render_disassembly_view(render_state);
         ImGui::End();
+        if (render_state.show_display) {
+            ImGui::SetNextWindowSize(ImVec2(700, 400), ImGuiCond_FirstUseEver);
+            ImGui::Begin("Display", nullptr, default_floating_flags);
+            render_display(SicSimBackend::get_memory_pointer(0), render_state);
+            ImGui::End();
+        }
 
         render_state.control_panel_action = action;
         render_state.machine_state_changed = false;

@@ -23,12 +23,32 @@ static bool g_SwapChainRebuild = false;
 static GLFWwindow *g_Window = nullptr;
 ImGuiIO *io = nullptr;
 
+struct DisplayTexture {
+    VkImage image = VK_NULL_HANDLE;
+    VkDeviceMemory memory = VK_NULL_HANDLE;
+    VkImageView view = VK_NULL_HANDLE;
+    VkSampler sampler = VK_NULL_HANDLE;
+    VkDescriptorSet descriptorSet = VK_NULL_HANDLE;
+
+    VkBuffer stagingBuffer = VK_NULL_HANDLE;
+    VkDeviceMemory stagingMemory = VK_NULL_HANDLE;
+    void *mapped_ptr = nullptr;
+    VkDeviceSize stagingCapacity = 0;
+
+    bool initialized = false;
+
+    uint32_t width = 0;
+    uint32_t height = 0;
+};
+
+static DisplayTexture g_DisplayTexture;
+
 namespace SicSimUi {
     void set_framerate_limit(int fps) {
         ImGuiContext &g = *GImGui;
         g.IO.Framerate = fps;
     }
-}
+} // namespace SicSimUi
 
 static void glfw_error_callback(int error, const char *description) { fprintf(stderr, "GLFW Error %d: %s\n", error, description); }
 static void check_vk_result(VkResult err) {
@@ -48,6 +68,237 @@ static bool IsExtensionAvailable(const ImVector<VkExtensionProperties> &properti
         }
     }
     return false;
+}
+
+static void create_display_texture(uint32_t width, uint32_t height) {
+    // check for and destroy old image and memory
+    if (g_DisplayTexture.image != VK_NULL_HANDLE) {
+        vkDestroyImageView(g_Device, g_DisplayTexture.view, g_Allocator);
+        vkDestroyImage(g_Device, g_DisplayTexture.image, g_Allocator);
+        vkFreeMemory(g_Device, g_DisplayTexture.memory, g_Allocator);
+
+        g_DisplayTexture.image = VK_NULL_HANDLE;
+        g_DisplayTexture.view = VK_NULL_HANDLE;
+        g_DisplayTexture.memory = VK_NULL_HANDLE;
+        g_DisplayTexture.mapped_ptr = nullptr;
+    }
+
+    VkImageCreateInfo image_info = {};
+    image_info.sType = VK_STRUCTURE_TYPE_IMAGE_CREATE_INFO;
+    image_info.imageType = VK_IMAGE_TYPE_2D;
+    image_info.format = VK_FORMAT_R8G8B8_UNORM;
+    image_info.extent = {width, height, 1};
+    image_info.mipLevels = 1;
+    image_info.arrayLayers = 1;
+    image_info.samples = VK_SAMPLE_COUNT_1_BIT;
+    image_info.tiling = VK_IMAGE_TILING_OPTIMAL;
+    image_info.usage = VK_IMAGE_USAGE_TRANSFER_DST_BIT | VK_IMAGE_USAGE_SAMPLED_BIT;
+    image_info.sharingMode = VK_SHARING_MODE_EXCLUSIVE;
+    image_info.initialLayout = VK_IMAGE_LAYOUT_UNDEFINED;
+
+    vkCreateImage(g_Device, &image_info, g_Allocator, &g_DisplayTexture.image);
+}
+
+static void update_display_descriptor() {
+    if (g_DisplayTexture.descriptorSet != VK_NULL_HANDLE) {
+        ImGui_ImplVulkan_RemoveTexture(g_DisplayTexture.descriptorSet);
+    }
+
+    g_DisplayTexture.descriptorSet =
+        ImGui_ImplVulkan_AddTexture(g_DisplayTexture.sampler, g_DisplayTexture.view, VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL);
+}
+
+static void create_display_sampler() {
+    VkSamplerCreateInfo sampler_info = {};
+    sampler_info.sType = VK_STRUCTURE_TYPE_SAMPLER_CREATE_INFO;
+    sampler_info.magFilter = VK_FILTER_NEAREST;
+    sampler_info.minFilter = VK_FILTER_NEAREST;
+    sampler_info.mipmapMode = VK_SAMPLER_MIPMAP_MODE_NEAREST;
+    sampler_info.addressModeU = VK_SAMPLER_ADDRESS_MODE_CLAMP_TO_EDGE;
+    sampler_info.addressModeV = VK_SAMPLER_ADDRESS_MODE_CLAMP_TO_EDGE;
+    sampler_info.addressModeW = VK_SAMPLER_ADDRESS_MODE_CLAMP_TO_EDGE;
+    sampler_info.maxLod = 0.0f;
+
+    vkCreateSampler(g_Device, &sampler_info, g_Allocator, &g_DisplayTexture.sampler);
+}
+
+static void create_display_image_view() {
+    VkImageViewCreateInfo view_info = {};
+    view_info.sType = VK_STRUCTURE_TYPE_IMAGE_VIEW_CREATE_INFO;
+    view_info.image = g_DisplayTexture.image;
+    view_info.viewType = VK_IMAGE_VIEW_TYPE_2D;
+    view_info.format = VK_FORMAT_R8G8B8_UNORM;
+    view_info.subresourceRange.aspectMask = VK_IMAGE_ASPECT_COLOR_BIT;
+    view_info.subresourceRange.baseMipLevel = 0;
+    view_info.subresourceRange.levelCount = 1;
+    view_info.subresourceRange.baseArrayLayer = 0;
+    view_info.subresourceRange.layerCount = 1;
+
+    vkCreateImageView(g_Device, &view_info, g_Allocator, &g_DisplayTexture.view);
+}
+
+static uint32_t find_memory_type(uint32_t type_bits, VkMemoryPropertyFlags properties) {
+    VkPhysicalDeviceMemoryProperties mem_props;
+    vkGetPhysicalDeviceMemoryProperties(g_PhysicalDevice, &mem_props);
+
+    for (uint32_t i = 0; i < mem_props.memoryTypeCount; i++) {
+        if ((type_bits & (1u << i)) && (mem_props.memoryTypes[i].propertyFlags & properties) == properties) {
+            return i;
+        }
+    }
+
+    assert(false && "No compatible Vulkan memory type found");
+    return UINT32_MAX;
+}
+
+static void create_staging_buffer(VkDeviceSize size) {
+    if (g_DisplayTexture.stagingBuffer != VK_NULL_HANDLE) {
+        vkUnmapMemory(g_Device, g_DisplayTexture.stagingMemory);
+        vkDestroyBuffer(g_Device, g_DisplayTexture.stagingBuffer, g_Allocator);
+        vkFreeMemory(g_Device, g_DisplayTexture.stagingMemory, g_Allocator);
+
+        g_DisplayTexture.stagingBuffer = VK_NULL_HANDLE;
+        g_DisplayTexture.stagingMemory = VK_NULL_HANDLE;
+        g_DisplayTexture.mapped_ptr = nullptr;
+    }
+
+    VkBufferCreateInfo buffer_info = {};
+    buffer_info.sType = VK_STRUCTURE_TYPE_BUFFER_CREATE_INFO;
+    buffer_info.size = size;
+    buffer_info.usage = VK_BUFFER_USAGE_TRANSFER_SRC_BIT;
+    buffer_info.sharingMode = VK_SHARING_MODE_EXCLUSIVE;
+
+    check_vk_result(vkCreateBuffer(g_Device, &buffer_info, g_Allocator, &g_DisplayTexture.stagingBuffer));
+
+    VkMemoryRequirements mem_reqs;
+    vkGetBufferMemoryRequirements(g_Device, g_DisplayTexture.stagingBuffer, &mem_reqs);
+
+    VkMemoryAllocateInfo alloc_info = {};
+    alloc_info.sType = VK_STRUCTURE_TYPE_MEMORY_ALLOCATE_INFO;
+    alloc_info.allocationSize = mem_reqs.size;
+    alloc_info.memoryTypeIndex =
+        find_memory_type(mem_reqs.memoryTypeBits, VK_MEMORY_PROPERTY_HOST_VISIBLE_BIT | VK_MEMORY_PROPERTY_HOST_COHERENT_BIT);
+
+    check_vk_result(vkAllocateMemory(g_Device, &alloc_info, g_Allocator, &g_DisplayTexture.stagingMemory));
+
+    check_vk_result(vkBindBufferMemory(g_Device, g_DisplayTexture.stagingBuffer, g_DisplayTexture.stagingMemory, 0));
+
+    check_vk_result(vkMapMemory(g_Device, g_DisplayTexture.stagingMemory, 0, VK_WHOLE_SIZE, 0, &g_DisplayTexture.mapped_ptr));
+
+    g_DisplayTexture.stagingCapacity = size;
+}
+
+static void create_display_image_memory() {
+    VkMemoryRequirements mem_reqs;
+    vkGetImageMemoryRequirements(g_Device, g_DisplayTexture.image, &mem_reqs);
+
+    VkMemoryAllocateInfo alloc_info = {};
+    alloc_info.sType = VK_STRUCTURE_TYPE_MEMORY_ALLOCATE_INFO;
+    alloc_info.allocationSize = mem_reqs.size;
+    alloc_info.memoryTypeIndex = find_memory_type(mem_reqs.memoryTypeBits, VK_MEMORY_PROPERTY_DEVICE_LOCAL_BIT);
+
+    check_vk_result(vkAllocateMemory(g_Device, &alloc_info, g_Allocator, &g_DisplayTexture.memory));
+
+    check_vk_result(vkBindImageMemory(g_Device, g_DisplayTexture.image, g_DisplayTexture.memory, 0));
+}
+
+static void copy_staging_to_image(VkCommandBuffer cmd) {
+    VkImageMemoryBarrier barrier = {};
+    barrier.sType = VK_STRUCTURE_TYPE_IMAGE_MEMORY_BARRIER;
+    barrier.oldLayout = g_DisplayTexture.initialized ? VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL : VK_IMAGE_LAYOUT_UNDEFINED;
+    barrier.newLayout = VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL;
+
+    barrier.srcQueueFamilyIndex = VK_QUEUE_FAMILY_IGNORED;
+    barrier.dstQueueFamilyIndex = VK_QUEUE_FAMILY_IGNORED;
+
+    barrier.image = g_DisplayTexture.image;
+    barrier.subresourceRange.aspectMask = VK_IMAGE_ASPECT_COLOR_BIT;
+    barrier.subresourceRange.baseMipLevel = 0;
+    barrier.subresourceRange.levelCount = 1;
+    barrier.subresourceRange.baseArrayLayer = 0;
+    barrier.subresourceRange.layerCount = 1;
+
+    barrier.srcAccessMask = g_DisplayTexture.initialized ? VK_ACCESS_SHADER_READ_BIT : 0;
+
+    barrier.dstAccessMask = VK_ACCESS_TRANSFER_WRITE_BIT;
+
+    vkCmdPipelineBarrier(cmd, g_DisplayTexture.initialized ? VK_PIPELINE_STAGE_FRAGMENT_SHADER_BIT : VK_PIPELINE_STAGE_TOP_OF_PIPE_BIT,
+                         VK_PIPELINE_STAGE_TRANSFER_BIT, 0, 0, nullptr, 0, nullptr, 1, &barrier);
+
+    VkBufferImageCopy copy_region = {};
+    copy_region.bufferOffset = 0;
+    copy_region.bufferRowLength = 0;
+    copy_region.bufferImageHeight = 0;
+
+    copy_region.imageSubresource.aspectMask = VK_IMAGE_ASPECT_COLOR_BIT;
+    copy_region.imageSubresource.mipLevel = 0;
+    copy_region.imageSubresource.baseArrayLayer = 0;
+    copy_region.imageSubresource.layerCount = 1;
+
+    copy_region.imageOffset = {0, 0, 0};
+    copy_region.imageExtent = {g_DisplayTexture.width, g_DisplayTexture.height, 1};
+
+    vkCmdCopyBufferToImage(cmd, g_DisplayTexture.stagingBuffer, g_DisplayTexture.image, VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL, 1, &copy_region);
+
+    barrier.oldLayout = VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL;
+    barrier.newLayout = VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL;
+    barrier.srcAccessMask = VK_ACCESS_TRANSFER_WRITE_BIT;
+    barrier.dstAccessMask = VK_ACCESS_SHADER_READ_BIT;
+
+    vkCmdPipelineBarrier(cmd, VK_PIPELINE_STAGE_TRANSFER_BIT, VK_PIPELINE_STAGE_FRAGMENT_SHADER_BIT, 0, 0, nullptr, 0, nullptr, 1, &barrier);
+
+    g_DisplayTexture.initialized = true;
+}
+
+static void update_display_texture(VkCommandBuffer cmd, SicSimUi::RenderState &render_state) {
+    uint32_t width = render_state.display_width;
+    uint32_t height = render_state.display_height;
+    uint8_t *data = render_state.display_memory;
+    VkDeviceSize image_size = VkDeviceSize(width) * height * 3;
+
+    if (g_DisplayTexture.width != width || g_DisplayTexture.height != height) {
+        // Make sure previous GPU usage has completed before destroying
+        // resources and replacing the image.
+        vkDeviceWaitIdle(g_Device);
+
+        if (g_DisplayTexture.image != VK_NULL_HANDLE) {
+            vkDestroyImageView(g_Device, g_DisplayTexture.view, g_Allocator);
+
+            vkDestroyImage(g_Device, g_DisplayTexture.image, g_Allocator);
+
+            vkFreeMemory(g_Device, g_DisplayTexture.memory, g_Allocator);
+
+            g_DisplayTexture.image = VK_NULL_HANDLE;
+            g_DisplayTexture.view = VK_NULL_HANDLE;
+            g_DisplayTexture.memory = VK_NULL_HANDLE;
+        }
+
+        create_display_texture(width, height);
+        create_display_image_memory();
+        create_display_image_view();
+        update_display_descriptor();
+
+        render_state.display_texture = g_DisplayTexture.descriptorSet;
+
+        g_DisplayTexture.width = width;
+        g_DisplayTexture.height = height;
+        g_DisplayTexture.initialized = false;
+
+        // Update the descriptor set here if you already have one.
+    }
+
+    // Only recreate staging buffer when it isn't large enough.
+    if (g_DisplayTexture.stagingCapacity < image_size) {
+        create_staging_buffer(image_size);
+    }
+
+    // CPU -> staging buffer
+    if (data != nullptr && g_DisplayTexture.mapped_ptr != nullptr) {
+        memcpy(g_DisplayTexture.mapped_ptr, data, image_size);
+    }
+
+    // Staging buffer -> GPU image
+    copy_staging_to_image(cmd);
 }
 
 static void SetupVulkan(ImVector<const char *> instance_extensions) {
@@ -123,8 +374,8 @@ static void SetupVulkan(ImVector<const char *> instance_extensions) {
     // If you wish to load e.g. additional textures you may need to alter pools sizes and maxSets.
     {
         VkDescriptorPoolSize pool_sizes[] = {
-            {VK_DESCRIPTOR_TYPE_SAMPLED_IMAGE, IMGUI_IMPL_VULKAN_MINIMUM_SAMPLED_IMAGE_POOL_SIZE},
-            {VK_DESCRIPTOR_TYPE_SAMPLER, IMGUI_IMPL_VULKAN_MINIMUM_SAMPLER_POOL_SIZE},
+            {VK_DESCRIPTOR_TYPE_SAMPLED_IMAGE, IMGUI_IMPL_VULKAN_MINIMUM_SAMPLED_IMAGE_POOL_SIZE + 1}, // use additional for display
+            {VK_DESCRIPTOR_TYPE_SAMPLER, IMGUI_IMPL_VULKAN_MINIMUM_SAMPLER_POOL_SIZE + 1},
         };
         VkDescriptorPoolCreateInfo pool_info = {};
         pool_info.sType = VK_STRUCTURE_TYPE_DESCRIPTOR_POOL_CREATE_INFO;
@@ -137,6 +388,8 @@ static void SetupVulkan(ImVector<const char *> instance_extensions) {
         pool_info.pPoolSizes = pool_sizes;
         err = vkCreateDescriptorPool(g_Device, &pool_info, g_Allocator, &g_DescriptorPool);
         check_vk_result(err);
+
+        create_display_sampler();
     }
 }
 
@@ -180,7 +433,7 @@ static void CleanupVulkanWindow(ImGui_ImplVulkanH_Window *wd) {
     vkDestroySurfaceKHR(g_Instance, wd->Surface, g_Allocator);
 }
 
-static void FrameRender(ImGui_ImplVulkanH_Window *wd, ImDrawData *draw_data) {
+static void FrameRender(ImGui_ImplVulkanH_Window *wd, ImDrawData *draw_data, SicSimUi::RenderState &render_state) {
     VkSemaphore image_acquired_semaphore = wd->FrameSemaphores[wd->SemaphoreIndex].ImageAcquiredSemaphore;
     VkSemaphore render_complete_semaphore = wd->FrameSemaphores[wd->SemaphoreIndex].RenderCompleteSemaphore;
     VkResult err = vkAcquireNextImageKHR(g_Device, wd->Swapchain, UINT64_MAX, image_acquired_semaphore, VK_NULL_HANDLE, &wd->FrameIndex);
@@ -211,6 +464,9 @@ static void FrameRender(ImGui_ImplVulkanH_Window *wd, ImDrawData *draw_data) {
         err = vkBeginCommandBuffer(fd->CommandBuffer, &info);
         check_vk_result(err);
     }
+
+    update_display_texture(fd->CommandBuffer, render_state);
+
     {
         VkRenderPassBeginInfo info = {};
         info.sType = VK_STRUCTURE_TYPE_RENDER_PASS_BEGIN_INFO;
@@ -394,7 +650,7 @@ namespace SicSimUi {
             g_MainWindowData.ClearValue.color.float32[1] = clear_color.y * clear_color.w;
             g_MainWindowData.ClearValue.color.float32[2] = clear_color.z * clear_color.w;
             g_MainWindowData.ClearValue.color.float32[3] = clear_color.w;
-            FrameRender(&g_MainWindowData, draw_data);
+            FrameRender(&g_MainWindowData, draw_data, render_state);
             FramePresent(&g_MainWindowData);
         }
     }
@@ -417,7 +673,6 @@ namespace SicSimUi {
     }
 
     bool should_close_ui() { return glfwWindowShouldClose(g_Window); }
-
 
     GLFWwindow *get_window() { return g_Window; }
     ImGuiIO *get_io() { return io; }

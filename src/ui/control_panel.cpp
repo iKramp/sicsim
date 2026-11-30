@@ -20,6 +20,7 @@ namespace SicSimUi {
         bool start_pause_pressed;
         bool step_pressed;
         bool reload_file_pressed;
+        bool show_display_pressed;
 
         switch (render_state.control_panel_state) {
         case MachineRunningState::Running:
@@ -68,12 +69,13 @@ namespace SicSimUi {
         if (!step_enabled) {
             ImGui::EndDisabled();
         }
+        show_display_pressed = ImGui::Button("Show Display");
 
         ImGui::PushItemWidth(text_size.x * 1.02 * 2);
         ImGui::InputInt("Frequency (Hz)", (int *)&render_state.update_frequency, 0, 0);
         ImGui::PopItemWidth();
 
-        // display
+        // display file chooser
         if (ImGuiFileDialog::Instance()->IsOpened("ChooseFileDlgKey")) {
             ImGui::SetNextWindowSize(ImVec2(700, 400), ImGuiCond_FirstUseEver);
             ImGui::Begin("FileDialog");
@@ -95,6 +97,10 @@ namespace SicSimUi {
         if (running_to_edited) {
             uint32_t new_val = strtoul(runnnig_to_string, nullptr, 16);
             render_state.run_to_address.set_value(new_val, 24, false);
+        }
+
+        if (show_display_pressed) {
+            render_state.show_display = !render_state.show_display;
         }
 
         if (start_pause_pressed) {
