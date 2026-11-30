@@ -1,25 +1,22 @@
 #include "execution_loop.h"
 #include "backend/instructions/instruction.h"
 #include "backend/machine_state.h"
+#include "chrono"
 #include <algorithm>
 #include <array>
 
-static SicSimBackend::MachineState machine_state;
-
 namespace SicSimBackend {
     void init_execution_loop() {
-        machine_state = MachineState();
         init_memory();
     }
 
-    StepResult single_step(std::vector<uint24_t> &breakpoints) {
+    StepResult single_step(std::vector<uint24_t> &breakpoints, MachineState &machine_state) {
         uint32_t instruction_address = machine_state.PC.get_unsigned();
         std::pair<std::array<uint8_t, 4>, bool> instruction = read_memory_instruction(instruction_address);
 
         if (!instruction.second) {
             return StepResult::HALT;
         }
-
 
         InstructionHandler *handler = get_instruction_handler(instruction.first[0]);
         if (handler == nullptr) {
@@ -32,7 +29,7 @@ namespace SicSimBackend {
 
         machine_state.apply_modifications(modifications);
 
-        //search for breakpoint
+        // search for breakpoint
         Modification dummy_modification = {{ModificationTarget::A, 0}, instruction_address + instruction_length};
         for (const auto &modification : modifications) {
             if (modification.first.first == ModificationTarget::PC) {
@@ -45,7 +42,6 @@ namespace SicSimBackend {
             return StepResult::HALT;
         }
 
-
         for (const auto &modification : modifications) {
             if (modification.first.first == ModificationTarget::HALT) {
                 return StepResult::HALT;
@@ -54,12 +50,15 @@ namespace SicSimBackend {
         return StepResult::CONTINUE;
     }
 
-    int64_t step_sim(uint32_t n_steps, uint32_t step_to_addr, std::vector<uint24_t> &visited_addresses, std::vector<uint24_t> &breakpoints) {
+    int64_t step_sim(uint32_t n_steps, uint32_t step_to_addr, std::vector<uint24_t> &visited_addresses, std::vector<uint24_t> &breakpoints, MachineState &machine_state) {
         uint64_t original_steps = n_steps;
         uint24_t current_address = machine_state.PC;
+
+        std::chrono::system_clock::time_point start_time = std::chrono::system_clock::now();
+
         while (n_steps > 0) {
             n_steps--;
-            StepResult result = single_step(breakpoints);
+            StepResult result = single_step(breakpoints, machine_state);
             int64_t steps_taken = original_steps - n_steps;
             uint32_t addr = machine_state.PC.get_unsigned();
             if (addr != current_address.get_unsigned() + 3) {
@@ -81,14 +80,17 @@ namespace SicSimBackend {
                 break;
             }
 
-
             if (addr == step_to_addr) {
                 // halt
                 return (-steps_taken) * 2;
             }
+
+            if (n_steps % 1000 == 0 &&
+                std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::system_clock::now() - start_time).count() > 100) {
+                //return to maintain 10 fps
+                return steps_taken;
+            }
         }
         return original_steps;
     }
-
-    MachineState &get_machine_state() { return machine_state; }
 } // namespace SicSimBackend

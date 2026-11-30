@@ -22,15 +22,15 @@ namespace SicSimUi {
         bool reload_file_pressed;
 
         switch (render_state.control_panel_state) {
-        case MachineState::Running:
+        case MachineRunningState::Running:
             step_enabled = false;
             running = true;
             break;
-        case MachineState::Paused:
+        case MachineRunningState::Paused:
             step_enabled = true;
             running = false;
             break;
-        case MachineState::RunningTo:
+        case MachineRunningState::RunningTo:
             step_enabled = false;
             running = true;
             break;

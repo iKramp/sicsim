@@ -6,7 +6,7 @@
 #define default_window_flags (ImGuiWindowFlags_NoTitleBar | ImGuiWindowFlags_NoResize | ImGuiWindowFlags_NoMove | ImGuiWindowFlags_NoCollapse)
 
 namespace SicSimUi {
-    enum class MachineState {
+    enum class MachineRunningState {
         Running,
         RunningTo,
         Paused,
@@ -25,17 +25,17 @@ namespace SicSimUi {
     class RenderState {
     public:
         ControlPanelAction control_panel_action;
-        MachineState control_panel_state;
-        SicSimBackend::MachineState &machine_state;
+        MachineRunningState control_panel_state;
+        SicSimBackend::MachineState machine_state;
         SicSimBackend::uint24_t run_to_address;
         uint32_t update_frequency;
         bool machine_state_changed;
         std::string filename;
         std::vector<SicSimBackend::uint24_t> visited_addresses;
         std::vector<SicSimBackend::uint24_t> breakpoints;
-        RenderState(SicSimBackend::MachineState &machine_state) : 
+        RenderState(SicSimBackend::MachineState machine_state) : 
             control_panel_action(ControlPanelAction::None),
-            control_panel_state(MachineState::Paused), 
+            control_panel_state(MachineRunningState::Paused), 
             machine_state(machine_state),
             run_to_address(0),
             update_frequency(100),
