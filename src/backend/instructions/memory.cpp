@@ -47,8 +47,8 @@ namespace SicSimBackend {
         Format34Instruction decoded =
             decode_format34(reinterpret_cast<uint8_t *>(&instruction), instruction_address, machine_state);
         ModificationList modifications;
-        modifications.push_back(std::make_pair(std::make_pair(ModificationTarget::MEM1B, decoded.value),
-                                               machine_state.rA.get_unsigned() & 0xFF));
+        modifications.push_back(std::make_pair(std::make_pair(ModificationTarget::AL, 0),
+                                               decoded.value.get_unsigned() >> 16));
         return modifications;
     }
     std::string OpLdCh::display_instruction(std::array<uint8_t, 4> instruction, uint24_t instruction_address, MachineState &machine_state) {
@@ -85,8 +85,8 @@ namespace SicSimBackend {
         Format34Instruction decoded =
             decode_format34(reinterpret_cast<uint8_t *>(&instruction), instruction_address, machine_state);
         ModificationList modifications;
-        modifications.push_back(std::make_pair(std::make_pair(ModificationTarget::MEM6B, decoded.value),
-                                               machine_state.rA.get_unsigned() & 0xFFFFFFFFFFFF));
+        modifications.push_back(std::make_pair(std::make_pair(ModificationTarget::F, 0),
+                                               decoded.float_value.get_u64()));
         return modifications;
     }
     std::string OpLdFlt::display_instruction(std::array<uint8_t, 4> instruction, uint24_t instruction_address, MachineState &machine_state) {
@@ -105,7 +105,7 @@ namespace SicSimBackend {
             decode_format34(reinterpret_cast<uint8_t *>(&instruction), instruction_address, machine_state);
         ModificationList modifications;
         modifications.push_back(std::make_pair(std::make_pair(ModificationTarget::MEM6B, decoded.addr),
-                                               machine_state.rA.get_unsigned() & 0xFFFFFFFFFFFF));
+                                               machine_state.rF.get_u64() & 0xFFFFFFFFFFFF));
         return modifications;
     }
     std::string OpStFlt::display_instruction(std::array<uint8_t, 4> instruction, uint24_t instruction_address, MachineState &machine_state) {

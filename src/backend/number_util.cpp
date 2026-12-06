@@ -77,4 +77,45 @@ namespace SicSimBackend {
     uint64_t float48_t::get_u64() {
         return value & 0xFFFFFFFFFFFF;
     }
+
+    //same format as double, except 36 bit mantissa instead of 52 bit
+    //use reinterpret cast and extend the mantissa
+    double float48_t::get_double() const {
+        uint64_t extended_value = (value & 0xFFFFFFFFFFFF) << 16; // Extend mantissa to 52 bits
+        double result = *reinterpret_cast<double*>(&extended_value);
+        return result;
+    }
+
+    void float48_t::set_double(double d) {
+        uint64_t double_bits = *reinterpret_cast<uint64_t*>(&d);
+        value = (double_bits >> 16) & 0xFFFFFFFFFFFF; // Truncate mantissa to 36 bits
+    }
+
+    float48_t float48_t::add(float48_t other) {
+        double result = this->get_double() + other.get_double();
+        float48_t result_float;
+        result_float.set_double(result);
+        return result_float;
+    }
+
+    float48_t float48_t::sub(float48_t other) {
+        double result = this->get_double() - other.get_double();
+        float48_t result_float;
+        result_float.set_double(result);
+        return result_float;
+    }
+
+    float48_t float48_t::mul(float48_t other) {
+        double result = this->get_double() * other.get_double();
+        float48_t result_float;
+        result_float.set_double(result);
+        return result_float;
+    }
+
+    float48_t float48_t::div(float48_t other) {
+        double result = this->get_double() / other.get_double();
+        float48_t result_float;
+        result_float.set_double(result);
+        return result_float;
+    }
 }

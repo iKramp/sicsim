@@ -102,6 +102,13 @@ namespace SicSimUi {
                     ImGui::Text(" <- 0x%06X", (unsigned int)modification.second);
                     break;
                 }
+
+                if (modification.first.first == SicSimBackend::ModificationTarget::AL &&
+                    reg == SicSimBackend::Register::A) {
+                    ImGui::SameLine();
+                    ImGui::Text(" <- 0x%02X", (unsigned int)modification.second & 0xFF);
+                    break;
+                }
             }
 
             ImGui::PopID();

@@ -58,7 +58,7 @@ namespace SicSimBackend {
                 rSW.set_value(modification.second, 24, false);
                 break;
             case ModificationTarget::F:
-                throw std::runtime_error("ModificationTarget::F is not supported yet");
+                rF.set_u64(modification.second);
                 break;
             case ModificationTarget::PC:
                 if (pc_modified) {
@@ -77,6 +77,8 @@ namespace SicSimBackend {
                 write_memory_float(modification.first.second, modification.second);
                 break;
             case ModificationTarget::HALT:
+                break;
+            case ModificationTarget::RENDER:
                 break;
             case ModificationTarget::DEVICE:
                 DeviceTarget target(modification.first.second.get_unsigned());
@@ -121,8 +123,8 @@ namespace SicSimBackend {
     }
 
     void MachineState::print_state() {
-        printf("A: 0x%06X, X: 0x%06X, L: 0x%06X, S: 0x%06X, T: 0x%06X, B: 0x%06X, SW: 0x%06X, F: 0x%012lX, PC: 0x%06X\n", rA.get_unsigned(),
-               rX.get_unsigned(), rL.get_unsigned(), rS.get_unsigned(), rT.get_unsigned(), rB.get_unsigned(), rSW.get_unsigned(), rF,
+        printf("A: 0x%06X, X: 0x%06X, L: 0x%06X, S: 0x%06X, T: 0x%06X, B: 0x%06X, SW: 0x%06X, F: %f, PC: 0x%06X\n", rA.get_unsigned(),
+               rX.get_unsigned(), rL.get_unsigned(), rS.get_unsigned(), rT.get_unsigned(), rB.get_unsigned(), rSW.get_unsigned(), rF.get_double(),
                PC.get_unsigned());
     }
 

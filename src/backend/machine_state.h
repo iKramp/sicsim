@@ -23,6 +23,7 @@ namespace SicSimBackend {
         MEM6B,
         DEVICE,
         HALT,
+        RENDER,
     };
 
     typedef std::pair<std::pair<ModificationTarget, uint24_t>, uint64_t> Modification;
@@ -37,7 +38,7 @@ namespace SicSimBackend {
         uint24_t rT;
         uint24_t rB;
         uint24_t rSW;
-        uint64_t rF;
+        float48_t rF;
 
         // not yet executed
         uint24_t PC;

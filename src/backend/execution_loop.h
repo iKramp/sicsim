@@ -5,6 +5,7 @@ namespace SicSimBackend {
     enum class StepResult {
         CONTINUE,
         HALT,
+        RENDER,
         INVALID_INSTRUCTION,
     };
 

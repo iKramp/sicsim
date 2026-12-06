@@ -46,6 +46,9 @@ namespace SicSimBackend {
             if (modification.first.first == ModificationTarget::HALT) {
                 return StepResult::HALT;
             }
+            if (modification.first.first == ModificationTarget::RENDER) {
+                return StepResult::RENDER;
+            }
         }
         return StepResult::CONTINUE;
     }
@@ -75,6 +78,9 @@ namespace SicSimBackend {
             case StepResult::HALT:
                 return (-steps_taken) * 2;
                 break;
+            case StepResult::RENDER:
+                return steps_taken;
+                break;
             case StepResult::INVALID_INSTRUCTION:
                 return (-steps_taken) * 2 - 1;
                 break;
@@ -83,12 +89,6 @@ namespace SicSimBackend {
             if (addr == step_to_addr) {
                 // halt
                 return (-steps_taken) * 2;
-            }
-
-            if (n_steps % 1000 == 0 &&
-                std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::system_clock::now() - start_time).count() > 100) {
-                //return to maintain 10 fps
-                return steps_taken;
             }
         }
         return original_steps;

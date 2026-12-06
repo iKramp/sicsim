@@ -25,8 +25,11 @@ namespace SicSimUi {
         if (render_state.display_texture == nullptr) {
             ImGui::Text("Display texture not initialized.");
         } else {
-            // Render the display texture
-            ImGui::Image((ImTextureID)render_state.display_texture, ImVec2(window_width, window_height));
+            // // Render the display texture
+            // ImGui::Image((ImTextureID)render_state.display_texture, ImVec2(window_width, window_height));
+            ImGui::GetWindowDrawList()->AddCallback(ImGui::GetPlatformIO().DrawCallback_SetSamplerNearest);
+            ImGui::GetWindowDrawList()->AddImage((ImTextureID)render_state.display_texture, ImGui::GetCursorScreenPos(),
+                                                 ImVec2(ImGui::GetCursorScreenPos().x + window_width, ImGui::GetCursorScreenPos().y + window_height));
         }
 
         ImGui::EndChild();

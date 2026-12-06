@@ -88,7 +88,7 @@ int main(int argc, char *argv[]) {
                 SicSimUi::set_framerate_limit(render_state.update_frequency);
             }
 
-            int64_t step_cnt = SicSimBackend::step_sim(step ? 1 : step_size, -1, render_state.visited_addresses, render_state.breakpoints,
+            int64_t step_cnt = SicSimBackend::step_sim(step ? 1 : step_size, render_state.run_to_address.get_unsigned(), render_state.visited_addresses, render_state.breakpoints,
                                                        render_state.machine_state);
             SicSimBackend::StepResult step_result;
             if (step_cnt >= 0) {

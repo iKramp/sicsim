@@ -36,9 +36,18 @@ namespace SicSimBackend {
         uint64_t value;
 
     public:
+        //1 bit sign, 11 bits exponent, 36 bits mantissa
         float48_t() : value(0) {}
         float48_t(uint64_t v) : value(v & 0xFFFFFFFFFFFF) {}
 
+        double get_double() const;
+        void set_double(double d);
+        float48_t add(float48_t other);
+        float48_t sub(float48_t other);
+        float48_t mul(float48_t other);
+        float48_t div(float48_t other);
+
         uint64_t get_u64();
+        void set_u64(uint64_t v) { value = v & 0xFFFFFFFFFFFF; }
     };
 } // namespace SicSimBackend

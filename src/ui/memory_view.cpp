@@ -17,7 +17,7 @@ namespace SicSimUi {
 
     void render_memory_view(uint8_t *data, RenderState &render_state) {
         hex_state.Bytes = data;
-        hex_state.MaxBytes = 0x1000;
+        hex_state.MaxBytes = 1 << 19; //20 bit addresses
         hex_state.WriteCallback = write_callback;
         int instruction_length = 1;
         uint32_t instruction_address = render_state.machine_state.PC.get_unsigned();
