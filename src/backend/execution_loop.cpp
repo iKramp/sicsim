@@ -86,6 +86,13 @@ namespace SicSimBackend {
                 break;
             }
 
+            //at least 10 fps
+            std::chrono::system_clock::time_point current_time = std::chrono::system_clock::now();
+            std::chrono::duration<double> elapsed_seconds = current_time - start_time;
+            if (elapsed_seconds.count() > 0.1) {
+                return steps_taken;
+            }
+
             if (addr == step_to_addr) {
                 // halt
                 return (-steps_taken) * 2;

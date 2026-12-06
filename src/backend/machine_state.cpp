@@ -12,7 +12,7 @@ static uint32_t max_written_address = 0;
 
 namespace SicSimBackend {
     MachineState::MachineState()
-        : rA(uint24_t()), rX(uint24_t()), rL(uint24_t()), rS(uint24_t()), rT(uint24_t()), rB(uint24_t()), rSW(uint24_t()), rF(0), PC(uint24_t()) {}
+        : rA(uint24_t()), rX(uint24_t()), rL(uint24_t()), rS(uint24_t()), rT(uint24_t()), rB(uint24_t()), rSW(uint24_t()), rF(0.0), PC(uint24_t()) {}
 
     MachineState MachineState::clone() {
         MachineState copy;
@@ -136,7 +136,7 @@ namespace SicSimBackend {
         rT = uint24_t();
         rB = uint24_t();
         rSW = uint24_t();
-        rF = 0;
+        rF = 0.0;
         PC = uint24_t();
         init_memory();
     }
@@ -223,7 +223,7 @@ namespace SicSimBackend {
 
     float48_t read_memory_float(uint24_t address) {
         if (address.get_unsigned() + 6 > MEM_SIZE) {
-            return float48_t(0);
+            return float48_t(0.0);
         }
         uint64_t value =
             (static_cast<uint64_t>(memory[address.get_unsigned()]) << 40) | (static_cast<uint64_t>(memory[address.get_unsigned() + 1]) << 32) |

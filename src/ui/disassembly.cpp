@@ -4,6 +4,7 @@
 #include "backend/machine_state.h"
 #include "imgui.h"
 #include <algorithm>
+#include <iostream>
 
 static const int DISASSEMBLY_NUM_ROWS = 20;
 
@@ -94,9 +95,10 @@ namespace SicSimUi {
 
         // imgui begin in main renderer
         // begin table with columns: breakpoint toggle (empty for now), address, instr bytes, instruction
-        ImGui::BeginTable("Disassembly Table", 4, ImGuiTableFlags_Borders | ImGuiTableFlags_RowBg);
+        ImGui::BeginTable("Disassembly Table", 5, ImGuiTableFlags_Borders | ImGuiTableFlags_RowBg);
         ImGui::TableSetupColumn("BP", ImGuiTableColumnFlags_WidthFixed, 20.0f);
         ImGui::TableSetupColumn("Address", ImGuiTableColumnFlags_WidthFixed, 80.0f);
+        ImGui::TableSetupColumn("Label", ImGuiTableColumnFlags_WidthFixed, 80.0f);
         ImGui::TableSetupColumn("Bytes", ImGuiTableColumnFlags_WidthFixed, 100.0f);
         ImGui::TableSetupColumn("Instruction", ImGuiTableColumnFlags_WidthStretch);
         ImGui::TableHeadersRow();
@@ -158,6 +160,17 @@ namespace SicSimUi {
             }
 
             ImGui::Text("%06X", instruction_address);
+
+            // render label
+            ImGui::TableNextColumn();
+
+            //print number of labels
+            for (const auto &label : render_state.code_labels) {
+                if (label.first.get_unsigned() == current_address.get_unsigned()) {
+                    ImGui::Text("%s", label.second.c_str());
+                    break;
+                }
+            }
 
             // render instruction bytes
             ImGui::TableNextColumn();

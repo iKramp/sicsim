@@ -118,4 +118,12 @@ namespace SicSimBackend {
         result_float.set_double(result);
         return result_float;
     }
+
+    //mostly a no-op
+    float48_t float48_t::norm() {
+        double result = this->get_double();
+        float48_t result_float;
+        result_float.set_double(result);
+        return result_float;
+    }
 }

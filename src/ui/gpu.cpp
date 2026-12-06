@@ -86,7 +86,7 @@ static void create_display_texture(uint32_t width, uint32_t height) {
     VkImageCreateInfo image_info = {};
     image_info.sType = VK_STRUCTURE_TYPE_IMAGE_CREATE_INFO;
     image_info.imageType = VK_IMAGE_TYPE_2D;
-    image_info.format = VK_FORMAT_R8G8B8_UNORM;
+    image_info.format = VK_FORMAT_R8G8B8A8_UNORM;
     image_info.extent = {width, height, 1};
     image_info.mipLevels = 1;
     image_info.arrayLayers = 1;
@@ -127,7 +127,7 @@ static void create_display_image_view() {
     view_info.sType = VK_STRUCTURE_TYPE_IMAGE_VIEW_CREATE_INFO;
     view_info.image = g_DisplayTexture.image;
     view_info.viewType = VK_IMAGE_VIEW_TYPE_2D;
-    view_info.format = VK_FORMAT_R8G8B8_UNORM;
+    view_info.format = VK_FORMAT_R8G8B8A8_UNORM;
     view_info.subresourceRange.aspectMask = VK_IMAGE_ASPECT_COLOR_BIT;
     view_info.subresourceRange.baseMipLevel = 0;
     view_info.subresourceRange.levelCount = 1;
@@ -254,7 +254,9 @@ static void update_display_texture(VkCommandBuffer cmd, SicSimUi::RenderState &r
     uint32_t width = render_state.display_width;
     uint32_t height = render_state.display_height;
     uint8_t *data = render_state.display_memory;
-    VkDeviceSize image_size = VkDeviceSize(width) * height * 3;
+    VkDeviceSize pixel_count = VkDeviceSize(width) * height;
+    VkDeviceSize image_size = pixel_count * 4;
+    VkDeviceSize source_size = pixel_count * 3;
 
     if (g_DisplayTexture.width != width || g_DisplayTexture.height != height) {
         // Make sure previous GPU usage has completed before destroying
@@ -294,7 +296,15 @@ static void update_display_texture(VkCommandBuffer cmd, SicSimUi::RenderState &r
 
     // CPU -> staging buffer
     if (data != nullptr && g_DisplayTexture.mapped_ptr != nullptr) {
-        memcpy(g_DisplayTexture.mapped_ptr, data, image_size);
+        const uint8_t *src = data;
+        uint8_t *dst = static_cast<uint8_t *>(g_DisplayTexture.mapped_ptr);
+
+        for (VkDeviceSize i = 0; i < pixel_count; i++) {
+            dst[i * 4 + 0] = src[i * 3 + 0]; // R
+            dst[i * 4 + 1] = src[i * 3 + 1]; // G
+            dst[i * 4 + 2] = src[i * 3 + 2]; // B
+            dst[i * 4 + 3] = 255;            // A
+        }
     }
 
     // Staging buffer -> GPU image
@@ -336,6 +346,15 @@ static void SetupVulkan(ImVector<const char *> instance_extensions) {
     // Select Physical Device (GPU)
     g_PhysicalDevice = ImGui_ImplVulkanH_SelectPhysicalDevice(g_Instance);
     IM_ASSERT(g_PhysicalDevice != VK_NULL_HANDLE);
+
+    VkFormatProperties format_properties;
+    vkGetPhysicalDeviceFormatProperties(g_PhysicalDevice, VK_FORMAT_R8G8B8_UNORM, &format_properties);
+
+    VkFormatFeatureFlags required = VK_FORMAT_FEATURE_SAMPLED_IMAGE_BIT | VK_FORMAT_FEATURE_TRANSFER_DST_BIT;
+
+    if ((format_properties.optimalTilingFeatures & required) != required) {
+        printf("R8G8B8_UNORM is not supported for this usage!\n");
+    }
 
     // Select graphics queue family
     g_QueueFamily = ImGui_ImplVulkanH_SelectQueueFamilyIndex(g_PhysicalDevice);

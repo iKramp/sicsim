@@ -2,6 +2,7 @@
 #include "arithmetic.h"
 #include "backend/instructions/compare.h"
 #include "backend/instructions/device.h"
+#include "backend/instructions/float.h"
 #include "backend/instructions/jump.h"
 #include "backend/instructions/memory.h"
 #include "backend/instructions/special.h"
@@ -206,10 +207,10 @@ namespace SicSimBackend {
         instruction_handler_table[0x13] = new OpRSub();
         instruction_handler_table[0x14] = new OpLdCh();
         instruction_handler_table[0x15] = new OpStCh();
-        instruction_handler_table[0x16] = nullptr;
-        instruction_handler_table[0x17] = nullptr;
-        instruction_handler_table[0x18] = nullptr;
-        instruction_handler_table[0x19] = nullptr;
+        instruction_handler_table[0x16] = new OpAddFlt();
+        instruction_handler_table[0x17] = new OpSubFlt();
+        instruction_handler_table[0x18] = new OpMulFlt();
+        instruction_handler_table[0x19] = new OpDivFlt();
         instruction_handler_table[0x1A] = new OpLdReg(Register::B);
         instruction_handler_table[0x1B] = new OpLdReg(Register::S);
         instruction_handler_table[0x1C] = new OpLdFlt();
@@ -218,7 +219,7 @@ namespace SicSimBackend {
         instruction_handler_table[0x1F] = new OpStReg(Register::S);
         instruction_handler_table[0x20] = new OpStFlt();
         instruction_handler_table[0x21] = new OpStReg(Register::T);
-        instruction_handler_table[0x22] = nullptr;
+        instruction_handler_table[0x22] = new OpCompFlt();
         instruction_handler_table[0x23] = nullptr;
         instruction_handler_table[0x24] = new OpAddr();
         instruction_handler_table[0x25] = new OpSubr();
@@ -232,9 +233,9 @@ namespace SicSimBackend {
         instruction_handler_table[0x2D] = new OpClear();
         instruction_handler_table[0x2E] = new OpTixr();
         instruction_handler_table[0x2F] = nullptr;
-        instruction_handler_table[0x30] = nullptr;
-        instruction_handler_table[0x31] = nullptr;
-        instruction_handler_table[0x32] = nullptr;
+        instruction_handler_table[0x30] = new OpFloat();
+        instruction_handler_table[0x31] = new OpFix();
+        instruction_handler_table[0x32] = new OpNorm();
         instruction_handler_table[0x33] = nullptr;
         instruction_handler_table[0x34] = new OpLdReg(Register::SW);
         instruction_handler_table[0x35] = nullptr;

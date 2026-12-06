@@ -1,12 +1,13 @@
 #include "loader.h"
 #include "backend/machine_state.h"
+#include "ui/mod.h"
 #include <fstream>
 #include <iostream>
 #include <string>
 
 namespace SicSimBackend {
-    bool load_program(const std::string &filename, MachineState &machine_state) {
-        machine_state = MachineState(); // Reset the machine state
+    bool load_program(const std::string &filename, SicSimUi::RenderState &render_state) {
+        render_state.machine_state = MachineState(); // Reset the machine state
         std::ifstream file(filename, std::ios::binary);
 
         if (!file) {
@@ -16,11 +17,11 @@ namespace SicSimBackend {
 
         std::vector<uint8_t> program_bytes((std::istreambuf_iterator<char>(file)), std::istreambuf_iterator<char>());
 
-        return load_program_bytes(program_bytes, machine_state);
+        return load_program_bytes(program_bytes, render_state);
     }
 
-    bool load_program_bytes(const std::vector<uint8_t> &program_bytes, MachineState &machine_state) {
-        machine_state.reset_machine_state();
+    bool load_program_bytes(const std::vector<uint8_t> &program_bytes, SicSimUi::RenderState &render_state) {
+        render_state.machine_state.reset_machine_state();
 
         uint32_t loaded_bytes = 0;
         while (1) {
@@ -60,7 +61,7 @@ namespace SicSimBackend {
             }
             case 'E': {
                 uint32_t start_address = std::stoul(line.substr(1, 6), nullptr, 16);
-                machine_state.PC = uint24_t(start_address);
+                render_state.machine_state.PC = uint24_t(start_address);
 
                 std::cout << "Setting program counter to 0x" << std::hex << start_address << std::dec << std::endl;
                 break;
@@ -75,6 +76,32 @@ namespace SicSimBackend {
             }
             case 'R': {
                 // Reference record, can be ignored for loading purposes
+                break;
+            }
+            case 'B': {
+                // Debug record
+                uint32_t address = std::stoul(line.substr(1, 6), nullptr, 16);
+                unsigned char label_type = line[7];
+                std::string label = line.substr(8, 6);
+
+                uint32_t count;
+                if (label_type != 'C') {
+                    count = std::stoul(line.substr(14, 6), nullptr, 16);
+                } else {
+                    count = 1;
+                }
+                
+                if (label_type == 'C') {
+                    render_state.code_labels.push_back({uint24_t(address), label});
+                    render_state.visited_addresses.push_back(uint24_t(address));
+                } else if (label_type == 'D') {
+                    render_state.data_labels.push_back({uint24_t(address), label, 1, count});
+                } else if (label_type == 'W') {
+                    render_state.data_labels.push_back({uint24_t(address), label, 3, count});
+                } else if (label_type == 'F') {
+                    render_state.data_labels.push_back({uint24_t(address), label, 6, count});
+                }
+
                 break;
             }
             default: {

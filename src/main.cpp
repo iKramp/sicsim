@@ -36,7 +36,7 @@ int main(int argc, char *argv[]) {
     if (argc == 2) {
         render_state.filename = argv[1];
         std::cout << "Loading program: " << render_state.filename << std::endl;
-        SicSimBackend::load_program(render_state.filename, render_state.machine_state);
+        SicSimBackend::load_program(render_state.filename, render_state);
     }
 
     std::chrono::system_clock::time_point last_time = std::chrono::system_clock::now();
@@ -66,7 +66,7 @@ int main(int argc, char *argv[]) {
         } else if (render_state.control_panel_action == SicSimUi::ControlPanelAction::LoadFile) {
             render_state.control_panel_action = SicSimUi::ControlPanelAction::None;
             std::cout << "Loading program: " << render_state.filename << std::endl;
-            SicSimBackend::load_program(render_state.filename, render_state.machine_state);
+            SicSimBackend::load_program(render_state.filename, render_state);
             render_state.machine_state_changed = true;
             if (last_filename != render_state.filename) {
                 last_filename = render_state.filename;

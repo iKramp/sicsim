@@ -22,6 +22,13 @@ namespace SicSimUi {
         LoadFile,
     };
 
+    struct DataLabel {
+        SicSimBackend::uint24_t address;
+        std::string label;
+        uint8_t field_width; //1, 3 or 6 bytes
+        uint32_t count;
+    };
+
 
     class RenderState {
     public:
@@ -34,6 +41,8 @@ namespace SicSimUi {
         std::string filename;
         std::vector<SicSimBackend::uint24_t> visited_addresses;
         std::vector<SicSimBackend::uint24_t> breakpoints;
+        std::vector<std::pair<SicSimBackend::uint24_t, std::string>> code_labels;
+        std::vector<DataLabel> data_labels;
 
         //display
         bool show_display;
@@ -49,6 +58,11 @@ namespace SicSimUi {
             update_frequency(100),
             machine_state_changed(true),
             filename(""),
+            visited_addresses(),
+            breakpoints(),
+            code_labels(),
+            data_labels(),
+
             show_display(false),
             display_width(256),
             display_height(256),
