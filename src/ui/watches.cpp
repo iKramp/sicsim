@@ -84,7 +84,11 @@ namespace SicSimUi {
 
                 //label
                 ImGui::TableNextColumn();
-                ImGui::Text("%s", label.label.c_str());
+                if (num_rows_rendered == 1) {
+                    ImGui::Text("%s", label.label.c_str());
+                } else {
+                    ImGui::Text("%s[%d]", label.label.c_str(), i);
+                }
                 
                 //data
                 ImGui::TableNextColumn();

@@ -45,7 +45,7 @@ namespace SicSimUi {
             ImGui::DockBuilderDockWindow("State", dock_id_reg);
             ImGui::DockBuilderDockWindow("Disassembly", dock_id_left_bottom);
             ImGui::DockBuilderDockWindow("Control Panel", dock_id_control);
-            ImGui::DockBuilderDockWindow("Watches", dock_id_watches);
+            ImGui::DockBuilderDockWindow("Data", dock_id_watches);
             ImGui::DockBuilderFinish(dockspace_id);
         }
         ImGui::DockSpaceOverViewport(dockspace_id, viewport, ImGuiDockNodeFlags_PassthruCentralNode);
@@ -62,7 +62,7 @@ namespace SicSimUi {
         ImGui::Begin("Disassembly", nullptr, default_window_flags | ImGuiWindowFlags_NoScrollWithMouse | ImGuiWindowFlags_NoScrollbar);
         render_disassembly_view(render_state);
         ImGui::End();
-        ImGui::Begin("Watches", nullptr, default_window_flags | ImGuiWindowFlags_NoScrollWithMouse | ImGuiWindowFlags_NoScrollbar);
+        ImGui::Begin("Data", nullptr, default_window_flags | ImGuiWindowFlags_NoScrollWithMouse | ImGuiWindowFlags_NoScrollbar);
         render_watches(render_state);
         ImGui::End();
         if (render_state.show_display) {
