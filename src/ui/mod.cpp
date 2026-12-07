@@ -6,6 +6,7 @@
 #include "ui/display.h"
 #include "ui/memory_view.h"
 #include "ui/register_view.h"
+#include "ui/watches.h"
 #include <stdlib.h> // abort
 #define GLFW_INCLUDE_NONE
 #define GLFW_INCLUDE_VULKAN
@@ -29,17 +30,22 @@ namespace SicSimUi {
             ImGuiID dock_id_main = dockspace_id;
             ImGui::DockBuilderSetNodeSize(dockspace_id, viewport->Size);
             ImGuiID dock_id_left = 0;
-            ImGuiID dock_id_hex = 0;
-            ImGui::DockBuilderSplitNode(dock_id_main, ImGuiDir_Left, 0.30f, &dock_id_left, &dock_id_hex);
+            ImGuiID dock_id_right = 0;
+            ImGui::DockBuilderSplitNode(dock_id_main, ImGuiDir_Left, 0.30f, &dock_id_left, &dock_id_right);
             ImGuiID dock_id_reg = 0;
             ImGuiID dock_id_left_bottom = 0;
             ImGui::DockBuilderSplitNode(dock_id_left, ImGuiDir_Up, 0.20f, &dock_id_reg, &dock_id_left_bottom);
             ImGuiID dock_id_control = 0;
             ImGui::DockBuilderSplitNode(dock_id_left_bottom, ImGuiDir_Up, 0.20f, &dock_id_control, &dock_id_left_bottom);
+
+            ImGuiID dock_id_hex = 0;
+            ImGuiID dock_id_watches = 0;
+            ImGui::DockBuilderSplitNode(dock_id_right, ImGuiDir_Up, 0.20f, &dock_id_watches, &dock_id_hex);
             ImGui::DockBuilderDockWindow("Hex", dock_id_hex);
             ImGui::DockBuilderDockWindow("State", dock_id_reg);
             ImGui::DockBuilderDockWindow("Disassembly", dock_id_left_bottom);
             ImGui::DockBuilderDockWindow("Control Panel", dock_id_control);
+            ImGui::DockBuilderDockWindow("Watches", dock_id_watches);
             ImGui::DockBuilderFinish(dockspace_id);
         }
         ImGui::DockSpaceOverViewport(dockspace_id, viewport, ImGuiDockNodeFlags_PassthruCentralNode);
@@ -55,6 +61,9 @@ namespace SicSimUi {
         ImGui::End();
         ImGui::Begin("Disassembly", nullptr, default_window_flags | ImGuiWindowFlags_NoScrollWithMouse | ImGuiWindowFlags_NoScrollbar);
         render_disassembly_view(render_state);
+        ImGui::End();
+        ImGui::Begin("Watches", nullptr, default_window_flags | ImGuiWindowFlags_NoScrollWithMouse | ImGuiWindowFlags_NoScrollbar);
+        render_watches(render_state);
         ImGui::End();
         if (render_state.show_display) {
             ImGui::SetNextWindowSize(ImVec2(700, 400), ImGuiCond_FirstUseEver);

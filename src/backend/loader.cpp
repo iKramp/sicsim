@@ -94,7 +94,7 @@ namespace SicSimBackend {
                 if (label_type == 'C') {
                     render_state.code_labels.push_back({uint24_t(address), label});
                     render_state.visited_addresses.push_back(uint24_t(address));
-                } else if (label_type == 'D') {
+                } else if (label_type == 'B') {
                     render_state.data_labels.push_back({uint24_t(address), label, 1, count});
                 } else if (label_type == 'W') {
                     render_state.data_labels.push_back({uint24_t(address), label, 3, count});

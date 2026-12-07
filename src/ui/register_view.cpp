@@ -18,7 +18,7 @@ static std::string name_strings[NUM_REGISTERS] = {
     "B:  0x", 
     "S:  0x", 
     "T:  0x",
-    "",
+    "F:  0x",
     "",
     "PC: 0x",
     "SW: 0x"
@@ -64,6 +64,9 @@ namespace SicSimUi {
                 render_string[i] = new char[render_string_length];
                 snprintf(render_string[i], render_string_length, "%06X", regs[i]->get_unsigned());
             }
+            //float special
+            render_string[6] = new char[strlen("000000000000") + 1];
+            snprintf(render_string[6], strlen("000000000000") + 1, "%012lX", machine_state.rF.get_u64());
         }
 
         ImGuiInputTextFlags flags = ImGuiInputTextFlags_CharsHexadecimal | ImGuiInputTextFlags_CharsUppercase | ImGuiInputTextFlags_NoHorizontalScroll;
@@ -72,8 +75,14 @@ namespace SicSimUi {
             if (name_strings[i].empty()) {
                 continue;
             }
+            bool is_float = (i == 6);
+
             if (changed) {
-                snprintf(render_string[i], render_string_length, "%06X", regs[i]->get_unsigned());
+                if (!is_float) {
+                    snprintf(render_string[i], render_string_length, "%06X", regs[i]->get_unsigned());
+                } else {
+                    snprintf(render_string[i], strlen("000000000000") + 1, "%012lX", machine_state.rF.get_u64());
+                }
             }
 
             ImGuiStyle &style = ImGui::GetStyle();
@@ -89,17 +98,29 @@ namespace SicSimUi {
             ImGui::TextUnformatted(name_strings[i].c_str());
             ImGui::SameLine();
 
-            ImGui::PushItemWidth(text_size.x * 1.05);
-            bool edited = ImGui::InputText("##", render_string[i], render_string_length, flags);
+            bool edited;
+            if (!is_float) {
+                ImGui::PushItemWidth(text_size.x * 1.05);
+                edited = ImGui::InputText("##", render_string[i], render_string_length, flags);
+            } else {
+                ImGui::PushItemWidth(text_size.x * 2.05);
+                edited = ImGui::InputText("##", render_string[i], strlen("000000000000") + 1, flags);
+            }
             ImGui::PopItemWidth();
 
             //loop through modification list
             for (const auto &modification : modifications) {
                 SicSimBackend::Register reg = static_cast<SicSimBackend::Register>(i);
                 SicSimBackend::ModificationTarget reg_target = SicSimBackend::reg_into_modification_target(reg);
-                if (modification.first.first == reg_target) {
+                if (modification.first.first == reg_target && !is_float) {
                     ImGui::SameLine();
                     ImGui::Text(" <- 0x%06X", (unsigned int)modification.second);
+                    break;
+                }
+
+                if (modification.first.first == SicSimBackend::ModificationTarget::F && is_float) {
+                    ImGui::SameLine();
+                    ImGui::Text(" <- 0x%012lX", modification.second);
                     break;
                 }
 
@@ -116,8 +137,12 @@ namespace SicSimUi {
 
             //value change
             if (edited) {
-                uint32_t new_val = strtoul(render_string[i], nullptr, 16);
-                regs[i]->set_value(new_val, 24, false);
+                uint64_t new_val = strtoull(render_string[i], nullptr, 16);
+                if (!is_float) {
+                    regs[i]->set_value(new_val, 24, false);
+                } else {
+                    machine_state.rF.set_u64(new_val);
+                }
             }
 
             style.FramePadding = frame_padding;
