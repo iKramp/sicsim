@@ -2,7 +2,6 @@
 #include "backend/machine_state.h"
 #include "backend/number_util.h"
 #include <cstdio>
-#include <iostream>
 
 static SicSimBackend::Device *devices[256] = {nullptr};
 
@@ -82,5 +81,8 @@ namespace SicSimBackend {
         for (int i = 0; i < 256; ++i) {
             devices[i] = new TestDevice();
         }
+        delete devices[3];
+        devices[3] = new DmaDevice();
+
     }
 } // namespace SicSimBackend
